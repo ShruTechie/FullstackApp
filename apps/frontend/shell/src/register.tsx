@@ -6,7 +6,7 @@ const { Title } = Typography;
 const Register = () => {
   const handleRegister = async (values: any) => {
   try {
-    const response = await fetch("http://localhost:5001/users", {
+    const response = await fetch("https://fullstackapp-api-ei3g.onrender.com/users", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
