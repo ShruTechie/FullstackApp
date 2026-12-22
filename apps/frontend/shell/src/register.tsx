@@ -42,7 +42,7 @@ const Register = () => {
           name="phone"
           rules={[{ required: true, message: "Please enter phone number" }]}
         >
-          <Input placeholder="Enter phone number" />
+          <Input placeholder="Enter phone number..." />
         </Form.Item>
 
         <Form.Item
