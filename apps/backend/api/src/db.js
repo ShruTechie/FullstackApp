@@ -9,6 +9,9 @@ const db = mysql.createConnection({
   database: process.env.DB_NAME,
   port: process.env.DB_PORT,
   allowPublicKeyRetrieval: true,
+  ssl: {
+    minVersion: "TLSv1.2",
+  },
 });
 
 db.connect((err) => {
