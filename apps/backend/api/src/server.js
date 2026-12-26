@@ -50,6 +50,32 @@ app.post("/users", (req, res) => {
   });
 });
 
+
+app.post("/api/auth/check-user", (req, res) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return res.status(400).json({
+      message: "Email is required",
+    });
+  }
+
+  const sql = "SELECT id FROM users WHERE email = ? LIMIT 1";
+
+  db.query(sql, [email.trim().toLowerCase()], (err, result) => {
+    if (err) {
+      console.error("Check user error:", err);
+      return res.status(500).json({ message: "Database error" });
+    }
+
+    if (result.length > 0) {
+      return res.json({ exists: true });
+    }
+
+    return res.json({ exists: false });
+  });
+});
+
 const PORT = process.env.PORT || 5001;
 
 app.listen(PORT, () => {
