@@ -1,9 +1,20 @@
 import React from "react";
 import { Button, Form, Input, InputNumber, Typography, Card , message } from "antd";
+import CountrySelect from "./countrySelect";
+import StateSelect from "./stateSelect";
+import CitySelect from "./citySelect";
 
 const { Title } = Typography;
 
 const Register = () => {
+  const [formData, setFormData] = React.useState({
+    phone: "",
+    email: "",
+    age: null,
+    country: "",
+    state: "",
+    city: "",
+  });
   const handleRegister = async (values: any) => {
   try {
     const response = await fetch("https://fullstackapp-api-ei3g.onrender.com/users", {
@@ -69,24 +80,37 @@ const Register = () => {
           name="country"
           rules={[{ required: true, message: "Please enter country" }]}
         >
-          <Input placeholder="Enter country" />
+          <CountrySelect
+  value={formData.country}
+  onChange={(value) =>
+    setFormData({ ...formData, country: value })
+  }
+/>
         </Form.Item>
 
-        <Form.Item
-          label="State"
-          name="state"
-          rules={[{ required: true, message: "Please enter state" }]}
-        >
-          <Input placeholder="Enter state" />
-        </Form.Item>
+<StateSelect
+  countryName={formData.country}
+  value={formData.state}
+  onChange={(value) =>
+    setFormData({
+      ...formData,
+      state: value,
+    })
+  }
+/>
+       
 
-        <Form.Item
-          label="City"
-          name="city"
-          rules={[{ required: true, message: "Please enter city" }]}
-        >
-          <Input placeholder="Enter city" />
-        </Form.Item>
+       <CitySelect
+  countryName={formData.country}
+  stateName={formData.state}
+  value={formData.city}
+  onChange={(value) =>
+    setFormData({
+      ...formData,
+      city: value,
+    })
+  }
+/>
 
         <Button type="primary" htmlType="submit" block>
           Register
