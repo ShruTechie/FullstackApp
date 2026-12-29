@@ -4,17 +4,48 @@ const db = require("./db");
 const cors = require("cors");
 const bcrypt = require("bcrypt");
 
+require("dotenv").config();
+
 const app = express();
+
+// -------------------- CORS CONFIGURATION --------------------
+
+const allowedOrigins = (process.env.FRONTEND_URL || "")
+  .split(",")
+  .map((url) => url.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
+console.log("Allowed frontend origins:", allowedOrigins);
 
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL
-      ? process.env.FRONTEND_URL.split(",")
-      : "http://localhost:8081",
+    origin: (origin, callback) => {
+      // Allow requests without Origin (Postman, server-to-server)
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      const normalizedOrigin = origin.replace(/\/$/, "");
+
+      if (allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+
+      console.log("CORS blocked origin:", origin);
+
+      // Reject unlisted origins without throwing a server error
+      return callback(null, false);
+    },
+
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
 app.use(express.json());
+
+// -------------------- HEALTH CHECK --------------------
 
 app.get("/", (req, res) => {
   res.json({
@@ -22,12 +53,15 @@ app.get("/", (req, res) => {
   });
 });
 
-// Get users without exposing password hashes
+// -------------------- GET USERS --------------------
+
 app.get("/users", (req, res) => {
   db.query(
     "SELECT id, phone, email, age, country, state, city FROM users",
     (err, results) => {
       if (err) {
+        console.error("Get users error:", err);
+
         return res.status(500).json({
           message: "Database error",
         });
@@ -38,7 +72,8 @@ app.get("/users", (req, res) => {
   );
 });
 
-// Register user
+// -------------------- REGISTER USER --------------------
+
 app.post("/users", async (req, res) => {
   try {
     const {
@@ -51,7 +86,6 @@ app.post("/users", async (req, res) => {
       password,
     } = req.body;
 
-    // Required field validation
     if (
       !phone ||
       !email ||
@@ -66,7 +100,6 @@ app.post("/users", async (req, res) => {
       });
     }
 
-    // Password validation on backend
     const passwordRegex =
       /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
@@ -79,7 +112,6 @@ app.post("/users", async (req, res) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Check whether email already exists
     db.query(
       "SELECT id FROM users WHERE email = ? LIMIT 1",
       [normalizedEmail],
@@ -99,7 +131,6 @@ app.post("/users", async (req, res) => {
         }
 
         try {
-          // Hash password before storing it
           const passwordHash = await bcrypt.hash(password, 12);
 
           const sql = `
@@ -144,13 +175,85 @@ app.post("/users", async (req, res) => {
   } catch (error) {
     console.error("Registration error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Internal server error",
     });
   }
 });
 
-// Check whether user exists
+// -------------------- LOGIN --------------------
+
+app.post("/api/auth/login", (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({
+      message: "Email and password are required",
+    });
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const sql = `
+    SELECT id, email, password_hash, phone, age, country, state, city
+    FROM users
+    WHERE email = ?
+    LIMIT 1
+  `;
+
+  db.query(sql, [normalizedEmail], async (err, results) => {
+    if (err) {
+      console.error("Login database error:", err);
+
+      return res.status(500).json({
+        message: "Database error",
+      });
+    }
+
+    if (results.length === 0) {
+      return res.status(401).json({
+        message: "Invalid email or password",
+      });
+    }
+
+    const user = results[0];
+
+    try {
+      const isPasswordValid = await bcrypt.compare(
+        password,
+        user.password_hash
+      );
+
+      if (!isPasswordValid) {
+        return res.status(401).json({
+          message: "Invalid email or password",
+        });
+      }
+
+      return res.status(200).json({
+        message: "Login successful",
+        user: {
+          id: user.id,
+          email: user.email,
+          phone: user.phone,
+          age: user.age,
+          country: user.country,
+          state: user.state,
+          city: user.city,
+        },
+      });
+    } catch (error) {
+      console.error("Password comparison error:", error);
+
+      return res.status(500).json({
+        message: "Login failed",
+      });
+    }
+  });
+});
+
+// -------------------- CHECK USER --------------------
+
 app.post("/api/auth/check-user", (req, res) => {
   const { email } = req.body;
 
@@ -160,25 +263,29 @@ app.post("/api/auth/check-user", (req, res) => {
     });
   }
 
-  const sql = "SELECT id FROM users WHERE email = ? LIMIT 1";
+  db.query(
+    "SELECT id FROM users WHERE email = ? LIMIT 1",
+    [email.trim().toLowerCase()],
+    (err, results) => {
+      if (err) {
+        console.error("Check user error:", err);
 
-  db.query(sql, [email.trim().toLowerCase()], (err, result) => {
-    if (err) {
-      console.error("Check user error:", err);
+        return res.status(500).json({
+          message: "Database error",
+        });
+      }
 
-      return res.status(500).json({
-        message: "Database error",
+      return res.json({
+        exists: results.length > 0,
       });
     }
-
-    return res.json({
-      exists: result.length > 0,
-    });
-  });
+  );
 });
+
+// -------------------- START SERVER --------------------
 
 const PORT = process.env.PORT || 5001;
 
 app.listen(PORT, () => {
-  console.log(`Backend API running at http://localhost:${PORT}`);
+  console.log(`Backend API running on port ${PORT}`);
 });
