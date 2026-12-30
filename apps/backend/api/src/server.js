@@ -3,7 +3,7 @@ const express = require("express");
 const db = require("./db");
 const cors = require("cors");
 const bcrypt = require("bcrypt");
-const nodemailer = require("nodemailer");
+const { Resend } = require("resend");
 const crypto = require("crypto");
 require("dotenv").config();
 
@@ -20,44 +20,18 @@ const allowedOrigins = [
     .filter(Boolean),
 ];
 
-// app.use(
-//   cors({
-//     origin: (origin, callback) => {
-//       if (!origin) return callback(null, true);
-
-//       const normalizedOrigin = origin.trim().replace(/\/+$/, "");
-
-//       if (allowedOrigins.includes(normalizedOrigin)) {
-//         return callback(null, true);
-//       }
-
-//       console.error("CORS blocked origin:", origin);
-//       console.error("Allowed origins:", allowedOrigins);
-
-//       return callback(new Error("Origin not allowed by CORS"));
-//     },
-//     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-//     allowedHeaders: ["Content-Type", "Authorization"],
-//     optionsSuccessStatus: 204,
-//   })
-// );
 app.use(cors({
   origin: "*",
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"],
   optionsSuccessStatus: 204,
 }));
+
 app.use(express.json());
 
 // -------------------- EMAIL CONFIGURATION --------------------
 
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.SMTP_EMAIL,
-    pass: process.env.SMTP_APP_PASSWORD,
-  },
-});
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 // -------------------- PASSWORD VALIDATION --------------------
 
@@ -259,7 +233,6 @@ app.post("/api/auth/forgot-password", (req, res) => {
         return res.status(500).json({ message: "Database error" });
       }
 
-      // Do not reveal whether an account exists.
       if (results.length === 0) {
         return res.json({
           message: "If the email is registered, an OTP will be sent.",
@@ -267,13 +240,9 @@ app.post("/api/auth/forgot-password", (req, res) => {
       }
 
       try {
-        // Generate a secure 6-digit OTP.
         const otp = crypto.randomInt(100000, 1000000).toString();
-
-        // Store only the hashed OTP.
         const otpHash = await bcrypt.hash(otp, 10);
 
-        // OTP expires in 5 minutes using database UTC time.
         const sql = `
           INSERT INTO password_reset_otps
           (email, otp_hash, expires_at, attempts)
@@ -292,9 +261,9 @@ app.post("/api/auth/forgot-password", (req, res) => {
           }
 
           try {
-            await transporter.sendMail({
-              from: process.env.SMTP_EMAIL,
-              to: normalizedEmail,
+            const { data, error } = await resend.emails.send({
+              from: "FullStack App <onboarding@resend.dev>",
+              to: [normalizedEmail],
               subject: "FullStackApp Password Reset OTP",
               text: `Your password reset OTP is ${otp}. It expires in 5 minutes. If you did not request this, please ignore this email.`,
               html: `
@@ -306,7 +275,12 @@ app.post("/api/auth/forgot-password", (req, res) => {
               `,
             });
 
-            console.log("Password reset OTP email sent.");
+            if (error) {
+              console.error("Resend OTP email error:", error);
+              throw new Error(error.message || "Resend email failed");
+            }
+
+            console.log("Password reset OTP email sent. Resend ID:", data?.id);
 
             return res.json({
               message: "If the email is registered, an OTP will be sent.",
@@ -423,7 +397,6 @@ app.post("/api/auth/reset-password", (req, res) => {
               });
             }
 
-            // Delete OTP after successful password reset.
             db.query(
               "DELETE FROM password_reset_otps WHERE email = ?",
               [normalizedEmail],
