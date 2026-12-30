@@ -233,11 +233,11 @@ app.post("/api/auth/forgot-password", (req, res) => {
         return res.status(500).json({ message: "Database error" });
       }
 
-      if (results.length === 0) {
-        return res.json({
-          message: "If the email is registered, an OTP will be sent.",
-        });
-      }
+       
+
+    
+
+     
 
       try {
         const otp = crypto.randomInt(100000, 1000000).toString();
@@ -280,11 +280,16 @@ app.post("/api/auth/forgot-password", (req, res) => {
               throw new Error(error.message || "Resend email failed");
             }
 
+            if (results.length === 0) {
+  return res.status(404).json({
+    message: "Email is not registered. Please sign up first.",
+  });
+}
             console.log("Password reset OTP email sent. Resend ID:", data?.id);
 
-            return res.json({
-              message: "If the email is registered, an OTP will be sent.",
-            });
+            return res.status(200).json({
+  message: "OTP sent successfully. Please check your email.",
+});
           } catch (mailError) {
             console.error("OTP email error:", mailError);
 
