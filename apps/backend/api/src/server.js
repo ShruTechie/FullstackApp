@@ -20,28 +20,33 @@ const allowedOrigins = [
     .filter(Boolean),
 ];
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
+// app.use(
+//   cors({
+//     origin: (origin, callback) => {
+//       if (!origin) return callback(null, true);
 
-      const normalizedOrigin = origin.trim().replace(/\/+$/, "");
+//       const normalizedOrigin = origin.trim().replace(/\/+$/, "");
 
-      if (allowedOrigins.includes(normalizedOrigin)) {
-        return callback(null, true);
-      }
+//       if (allowedOrigins.includes(normalizedOrigin)) {
+//         return callback(null, true);
+//       }
 
-      console.error("CORS blocked origin:", origin);
-      console.error("Allowed origins:", allowedOrigins);
+//       console.error("CORS blocked origin:", origin);
+//       console.error("Allowed origins:", allowedOrigins);
 
-      return callback(new Error("Origin not allowed by CORS"));
-    },
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-    optionsSuccessStatus: 204,
-  })
-);
-
+//       return callback(new Error("Origin not allowed by CORS"));
+//     },
+//     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+//     allowedHeaders: ["Content-Type", "Authorization"],
+//     optionsSuccessStatus: 204,
+//   })
+// );
+app.use(cors({
+  origin: "*",
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  optionsSuccessStatus: 204,
+}));
 app.use(express.json());
 
 // -------------------- EMAIL CONFIGURATION --------------------
