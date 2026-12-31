@@ -181,6 +181,7 @@ app.post("/api/auth/login", (req, res) => {
           country: user.country,
           state: user.state,
           city: user.city,
+          role: user.role 
         },
       });
     } catch (error) {
