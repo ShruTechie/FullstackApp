@@ -143,7 +143,7 @@ app.post("/api/auth/login", (req, res) => {
   const normalizedEmail = email.trim().toLowerCase();
 
   const sql = `
-    SELECT id, email, password_hash, phone, age, country, state, city
+    SELECT id, email, password_hash, phone, age, country, state, city, role
     FROM users
     WHERE email = ?
     LIMIT 1
@@ -160,7 +160,7 @@ app.post("/api/auth/login", (req, res) => {
     }
 
     const user = results[0];
-
+console.log("User found for login:", user);
     try {
       const isPasswordValid = await bcrypt.compare(
         password,
